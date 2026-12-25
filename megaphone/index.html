@@ -36,6 +36,10 @@
   <input id="vol" type="range" min="0" max="12" step="0.1" value="3">
   <span id="volval">3.0×</span>
 </div>
+<div class="row" id="sinkrow" hidden>
+  <span>out</span>
+  <select id="sink"></select>
+</div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <script>
@@ -44,6 +48,8 @@ const vol = document.getElementById('vol');
 const volval = document.getElementById('volval');
 const meter = document.getElementById('meter');
 const err = document.getElementById('err');
+const sinkrow = document.getElementById('sinkrow');
+const sink = document.getElementById('sink');
 
 let ac, stream, src, gain, analyser, raf;
 
@@ -73,6 +79,7 @@ async function start() {
   btn.textContent = 'Stop';
   btn.classList.add('on');
   meterLoop();
+  await pickSink();
 }
 
 function stop() {
@@ -80,6 +87,8 @@ function stop() {
   stream.getTracks().forEach(t => t.stop());
   ac.close();
   ac = null;
+  sinkrow.hidden = true;
+  sink.innerHTML = '';
   meter.style.width = '0';
   btn.textContent = 'Start';
   btn.classList.remove('on');
@@ -94,6 +103,24 @@ vol.oninput = () => {
   volval.textContent = parseFloat(vol.value).toFixed(1) + '×';
   if (gain) gain.gain.setTargetAtTime(parseFloat(vol.value), ac.currentTime, 0.05);
 };
+
+async function pickSink() {
+  // android chrome routes to headset while mic is on; force speaker if we can
+  if (!ac.setSinkId) return;
+  const outs = (await navigator.mediaDevices.enumerateDevices())
+    .filter(d => d.kind == 'audiooutput');
+  if (outs.length < 2) return;
+  sink.innerHTML = outs.map((d, i) =>
+    `<option value="${d.deviceId}">${d.label || 'output ' + (i + 1)}</option>`).join('');
+  const sp = outs.find(d => /speaker/i.test(d.label));
+  if (sp) {
+    sink.value = sp.deviceId;
+    ac.setSinkId(sp.deviceId);
+  }
+  sinkrow.hidden = false;
+}
+
+sink.onchange = () => ac && ac.setSinkId(sink.value);
 
 function meterLoop() {
   const buf = new Uint8Array(analyser.frequencyBinCount);
