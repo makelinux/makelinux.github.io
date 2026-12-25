@@ -48,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v8 <button id="reload">update</button></p>
+<p id="ver">v9 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -100,7 +100,6 @@ function stop() {
   ac.close();
   ac = null;
   outEl = null;
-  microw.hidden = sinkrow.hidden = true;
   meter.style.width = '0';
   btn.textContent = 'Start';
   btn.classList.remove('on');
@@ -124,27 +123,30 @@ vol.oninput = () => {
   if (gain) gain.gain.setTargetAtTime(parseFloat(vol.value), ac.currentTime, 0.05);
 };
 
-async function pickDevices() {
+async function fillPickers() {
+  if (!navigator.mediaDevices) return;
   const ds = await navigator.mediaDevices.enumerateDevices();
-  const ins = ds.filter(d => d.kind == 'audioinput');
-  if (ins.length > 1) {
-    micsel.innerHTML = ins.map((d, i) =>
-      `<option value="${d.deviceId}">${d.label || 'input ' + (i + 1)}</option>`).join('');
-    micsel.value = stream.getAudioTracks()[0].getSettings().deviceId;
-    microw.hidden = false;
-  }
+  const fill = (sel, list) => {
+    const prev = sel.value;
+    sel.innerHTML = list.map((d, i) =>
+      `<option value="${d.deviceId}">${d.label || (d.kind == 'audioinput' ? 'input ' : 'output ') + (i + 1)}</option>`).join('');
+    if (prev && [...sel.options].some(o => o.value == prev)) sel.value = prev;
+  };
+  fill(micsel, ds.filter(d => d.kind == 'audioinput'));
+  fill(sink, ds.filter(d => d.kind == 'audiooutput'));
+  microw.hidden = micsel.options.length < 2;
+  sinkrow.hidden = sink.options.length < 2 || !AudioContext.prototype.setSinkId;
+}
+
+fillPickers();
+
+async function pickDevices() {
+  await fillPickers();
+  micsel.value = stream.getAudioTracks()[0].getSettings().deviceId || micsel.value;
+  if (sinkChosen) { setOut(sink.value); return; }
   // android chrome routes to headset while mic is on; force speaker if we can
-  if (!ac.setSinkId) return;
-  const outs = ds.filter(d => d.kind == 'audiooutput');
-  if (outs.length < 2) return;
-  sink.innerHTML = outs.map((d, i) =>
-    `<option value="${d.deviceId}">${d.label || 'output ' + (i + 1)}</option>`).join('');
-  const sp = outs.find(d => /speaker/i.test(d.label));
-  if (sp) {
-    sink.value = sp.deviceId;
-    setOut(sp.deviceId);
-  }
-  sinkrow.hidden = false;
+  const sp = [...sink.options].find(o => /speaker/i.test(o.textContent));
+  if (sp) { sink.value = sp.value; setOut(sp.value); }
 }
 
 async function setOut(id) {
@@ -169,13 +171,15 @@ async function setOut(id) {
   }
 }
 
+let sinkChosen = false;
+
 micsel.onchange = async () => {
   if (!ac) return;
   stop();
   await start();
 };
 
-sink.onchange = () => ac && setOut(sink.value);
+sink.onchange = () => { sinkChosen = true; if (ac) setOut(sink.value); };
 
 function meterLoop() {
   const buf = new Uint8Array(analyser.frequencyBinCount);
