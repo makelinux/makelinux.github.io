@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Megaphone</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2rem;
+    background: #111; color: #eee; font: 1rem system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  }
+  #btn {
+    width: 10rem; height: 10rem; border-radius: 50%; border: none;
+    font-size: 1.2rem; color: #111; background: #ddd;
+  }
+  #btn.on { background: #e33; color: #fff; }
+  #btn:disabled { opacity: .4; }
+  .row { display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 16rem; }
+  #err { color: #e66; max-width: 22rem; text-align: center; }
+  #level { width: 18rem; height: .5rem; background: #333; border-radius: .25rem; }
+  #meter { width: 0; height: 100%; background: #4c4; border-radius: .25rem; }
+</style>
+</head>
+<body>
+<h1>Megaphone</h1>
+<button id="btn">Start</button>
+<div class="row">
+  <span>vol</span>
+  <input id="vol" type="range" min="0" max="4" step="0.1" value="1.5">
+  <span id="volval">1.5×</span>
+</div>
+<div id="level"><div id="meter"></div></div>
+<p id="err"></p>
+<script>
+const btn = document.getElementById('btn');
+const vol = document.getElementById('vol');
+const volval = document.getElementById('volval');
+const meter = document.getElementById('meter');
+const err = document.getElementById('err');
+
+let ac, stream, src, gain, analyser, raf;
+
+async function start() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: false,
+    });
+  } catch (e) {
+    err.textContent = 'microphone access denied: ' + e.message;
+    return;
+  }
+  ac = new AudioContext();
+  await ac.resume();
+  src = ac.createMediaStreamSource(stream);
+  gain = ac.createGain();
+  gain.gain.value = parseFloat(vol.value);
+  // ponytail: no limiter, keep gain < ~4 and mind feedback
+  analyser = ac.createAnalyser();
+  src.connect(gain).connect(analyser).connect(ac.destination);
+  btn.textContent = 'Stop';
+  btn.classList.add('on');
+  meterLoop();
+}
+
+function stop() {
+  cancelAnimationFrame(raf);
+  stream.getTracks().forEach(t => t.stop());
+  ac.close();
+  ac = null;
+  meter.style.width = '0';
+  btn.textContent = 'Start';
+  btn.classList.remove('on');
+}
+
+btn.onclick = () => (ac ? stop() : start());
+
+if ('serviceWorker' in navigator && location.protocol == 'https:')
+  navigator.serviceWorker.register('sw.js');
+
+vol.oninput = () => {
+  volval.textContent = parseFloat(vol.value).toFixed(1) + '×';
+  if (gain) gain.gain.setTargetAtTime(parseFloat(vol.value), ac.currentTime, 0.05);
+};
+
+function meterLoop() {
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+  (function tick() {
+    analyser.getByteTimeDomainData(buf);
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+    meter.style.width = (peak / 128 * 100).toFixed(1) + '%';
+    raf = requestAnimationFrame(tick);
+  })();
+}
+</script>
+</body>
+</html>
