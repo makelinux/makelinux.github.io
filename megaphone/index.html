@@ -11,20 +11,21 @@
   :root { color-scheme: light; }
   body {
     margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 2rem;
+    align-items: center; justify-content: center; gap: .75rem;
     background: #fff; color: #000; font: 1rem system-ui, sans-serif;
     -webkit-user-select: none; user-select: none; touch-action: manipulation;
   }
+  h1 { margin: 0; font-size: 1.5rem; }
   #btn {
-    width: 10rem; height: 10rem; border-radius: 50%; border: none;
-    font-size: 1.2rem; color: #000; background: #ddd;
+    width: 7rem; height: 7rem; border-radius: 50%; border: none;
+    font-size: 1.1rem; color: #000; background: #ddd;
   }
   #btn.on { background: #e33; color: #fff; }
   #btn:disabled { opacity: .4; }
   .row { display: flex; align-items: center; gap: 1rem; font-variant-numeric: tabular-nums; }
   #microw, #sinkrow { flex-wrap: wrap; justify-content: center; max-width: 26rem; }
   input[type=range] { width: 16rem; }
-  #err { color: #c22; max-width: 22rem; text-align: center; }
+  #err { margin: 0; color: #c22; max-width: 22rem; text-align: center; }
   #ver, #dbg { margin: 0; color: #000; font-size: .8rem; }
   h2 { margin: 0; font-size: 1rem; font-weight: normal; }
   #reload { font-size: .8rem; padding: 0 .4rem; }
@@ -50,7 +51,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v17 <button id="reload">update</button></p>
+<p id="ver">v18 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
