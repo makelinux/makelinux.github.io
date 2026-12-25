@@ -48,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v9 <button id="reload">update</button></p>
+<p id="ver">v10 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -128,8 +128,10 @@ async function fillPickers() {
   const ds = await navigator.mediaDevices.enumerateDevices();
   const fill = (sel, list) => {
     const prev = sel.value;
+    // "Speakerphone" is just the phone's mic, renamed for clarity
+    const names = { Speakerphone: 'phone mic' };
     sel.innerHTML = list.map((d, i) =>
-      `<option value="${d.deviceId}">${d.label || (d.kind == 'audioinput' ? 'input ' : 'output ') + (i + 1)}</option>`).join('');
+      `<option value="${d.deviceId}">${names[d.label] || d.label || (d.kind == 'audioinput' ? 'input ' : 'output ') + (i + 1)}</option>`).join('');
     if (prev && [...sel.options].some(o => o.value == prev)) sel.value = prev;
   };
   fill(micsel, ds.filter(d => d.kind == 'audioinput'));
