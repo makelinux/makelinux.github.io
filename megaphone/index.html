@@ -52,7 +52,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v23 <button id="reload">update</button></p>
+<p id="ver">v24 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -116,6 +116,9 @@ async function start() {
   btn.classList.add('on');
   meterLoop();
   await pickDevices();
+  // bluetooth HFP routes can appear seconds after capture starts
+  setTimeout(fillPickers, 2000);
+  setTimeout(fillPickers, 5000);
 }
 
 function stop() {
