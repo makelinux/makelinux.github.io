@@ -48,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v10 <button id="reload">update</button></p>
+<p id="ver">v11 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -141,6 +141,8 @@ async function fillPickers() {
 }
 
 fillPickers();
+if (navigator.mediaDevices)
+  navigator.mediaDevices.addEventListener('devicechange', fillPickers);
 
 async function pickDevices() {
   await fillPickers();
