@@ -52,7 +52,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v20 <button id="reload">update</button></p>
+<p id="ver">v21 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -100,9 +100,9 @@ async function start() {
     tail = ac.createDelay(0.05);
     tail.delayTime.value = 0.015;
     const lfo = ac.createOscillator();
-    lfo.frequency.value = 0.5;
+    lfo.frequency.value = 0.6;
     const dep = ac.createGain();
-    dep.gain.value = 0.003;
+    dep.gain.value = 0.008;
     lfo.connect(dep).connect(tail.delayTime);
     lfo.start();
     limiter.connect(tail);
