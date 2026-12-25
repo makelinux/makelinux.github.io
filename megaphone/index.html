@@ -43,6 +43,7 @@
 </div>
 <div class="row">
   <label><input type="checkbox" id="aec"> echo cancellation</label>
+  <label><input type="checkbox" id="fsx"> frequency shift</label>
 </div>
 <h2 id="mT" hidden>input</h2>
 <div class="row" id="microw" hidden></div>
@@ -51,7 +52,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v19 <button id="reload">update</button></p>
+<p id="ver">v20 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -64,8 +65,9 @@ const mT = document.getElementById('mT');
 const sT = document.getElementById('sT');
 const dbg = document.getElementById('dbg');
 const aec = document.getElementById('aec');
+const fsx = document.getElementById('fsx');
 
-let ac, stream, src, gain, analyser, raf, limiter, outEl;
+let ac, stream, src, gain, analyser, raf, limiter, outEl, tail;
 
 async function start() {
   try {
@@ -92,7 +94,20 @@ async function start() {
   limiter.attack.value = 0.003;
   limiter.release.value = 0.25;
   analyser = ac.createAnalyser();
-  src.connect(gain).connect(limiter).connect(analyser).connect(ac.destination);
+  src.connect(gain).connect(limiter);
+  // anti-howl: slow delay wobble shifts pitch ~+/-1%, breaks the loop
+  if (fsx.checked) {
+    tail = ac.createDelay(0.05);
+    tail.delayTime.value = 0.015;
+    const lfo = ac.createOscillator();
+    lfo.frequency.value = 0.5;
+    const dep = ac.createGain();
+    dep.gain.value = 0.003;
+    lfo.connect(dep).connect(tail.delayTime);
+    lfo.start();
+    limiter.connect(tail);
+  } else tail = limiter;
+  tail.connect(analyser).connect(ac.destination);
   btn.textContent = 'Stop';
   btn.classList.add('on');
   meterLoop();
@@ -187,7 +202,7 @@ async function setOut(id) {
   try {
     if (!outEl) {
       const dest = ac.createMediaStreamDestination();
-      limiter.connect(dest);
+      tail.connect(dest);
       analyser.disconnect(ac.destination);
       outEl = new Audio();
       outEl.srcObject = dest.stream;
@@ -208,6 +223,7 @@ const restart = async () => {
 };
 microw.onchange = restart;
 aec.onchange = restart;
+fsx.onchange = restart;
 
 sinkrow.onchange = () => {
   sinkChosen = true;
