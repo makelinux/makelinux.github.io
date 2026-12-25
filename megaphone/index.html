@@ -48,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v5 <button id="reload">update</button></p>
+<p id="ver">v6 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -75,7 +75,7 @@ async function start() {
     err.textContent = 'microphone access denied: ' + e.message;
     return;
   }
-  ac = new AudioContext();
+  ac = new AudioContext({ latencyHint: 'interactive' });
   await ac.resume();
   src = ac.createMediaStreamSource(stream);
   gain = ac.createGain();
