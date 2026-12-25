@@ -48,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v6 <button id="reload">update</button></p>
+<p id="ver">v7 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -60,7 +60,7 @@ const sink = document.getElementById('sink');
 const microw = document.getElementById('microw');
 const micsel = document.getElementById('micsel');
 
-let ac, stream, src, gain, analyser, raf;
+let ac, stream, src, gain, analyser, raf, limiter, outEl;
 
 async function start() {
   try {
@@ -80,7 +80,7 @@ async function start() {
   src = ac.createMediaStreamSource(stream);
   gain = ac.createGain();
   gain.gain.value = parseFloat(vol.value);
-  const limiter = ac.createDynamicsCompressor();
+  limiter = ac.createDynamicsCompressor();
   limiter.threshold.value = -1;
   limiter.knee.value = 0;
   limiter.ratio.value = 20;
@@ -99,6 +99,7 @@ function stop() {
   stream.getTracks().forEach(t => t.stop());
   ac.close();
   ac = null;
+  outEl = null;
   microw.hidden = sinkrow.hidden = true;
   meter.style.width = '0';
   btn.textContent = 'Start';
@@ -141,9 +142,31 @@ async function pickDevices() {
   const sp = outs.find(d => /speaker/i.test(d.label));
   if (sp) {
     sink.value = sp.deviceId;
-    ac.setSinkId(sp.deviceId);
+    setOut(sp.deviceId);
   }
   sinkrow.hidden = false;
+}
+
+async function setOut(id) {
+  try {
+    await ac.setSinkId(id);
+    return;
+  } catch (e) { /* context sink unsupported here, fall through */ }
+  // ponytail: route via audio element, its setSinkId works where the
+  // context one fails on some android builds
+  try {
+    if (!outEl) {
+      const dest = ac.createMediaStreamDestination();
+      limiter.connect(dest);
+      analyser.disconnect(ac.destination);
+      outEl = new Audio();
+      outEl.srcObject = dest.stream;
+      await outEl.play();
+    }
+    await outEl.setSinkId(id);
+  } catch (e) {
+    err.textContent = 'output switch failed: ' + e;
+  }
 }
 
 micsel.onchange = async () => {
@@ -152,7 +175,7 @@ micsel.onchange = async () => {
   await start();
 };
 
-sink.onchange = () => ac && ac.setSinkId(sink.value);
+sink.onchange = () => ac && setOut(sink.value);
 
 function meterLoop() {
   const buf = new Uint8Array(analyser.frequencyBinCount);
