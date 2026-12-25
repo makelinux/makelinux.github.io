@@ -52,7 +52,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v22 <button id="reload">update</button></p>
+<p id="ver">v23 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -109,7 +109,7 @@ async function start() {
   } else tail = limiter;
   notch = ac.createBiquadFilter();
   notch.type = 'notch';
-  notch.Q.value = 20;
+  notch.Q.value = 10;
   notch.frequency.value = 20;
   tail.connect(notch).connect(analyser).connect(ac.destination);
   btn.textContent = 'Stop';
@@ -171,8 +171,9 @@ async function fillPickers() {
   sinkrow.hidden = outs.length < 2 || !AudioContext.prototype.setSinkId;
   mT.hidden = microw.hidden;
   sT.hidden = sinkrow.hidden;
-  dbg.textContent = ins.length + ' inputs, ' + outs.length + ' outputs'
+  dbgTxt = ins.length + ' inputs, ' + outs.length + ' outputs'
     + (AudioContext.prototype.setSinkId ? '' : ', no output switching in this browser');
+  dbg.textContent = dbgTxt;
 }
 
 fillPickers();
@@ -248,7 +249,8 @@ function meterLoop() {
   })();
 }
 
-let howl = 0;
+let howl = 0, quiet = 0, ducked = false;
+let dbgTxt = '';
 function detectHowl(fbuf) {
   analyser.getFloatFrequencyData(fbuf);
   let p = 0, v = -200, sum = 0;
@@ -261,10 +263,23 @@ function detectHowl(fbuf) {
     if (++howl > 3) {
       const f = p * ac.sampleRate / analyser.fftSize;
       notch.frequency.setTargetAtTime(f, ac.currentTime, 0.05);
-      dbg.textContent = 'feedback ~' + Math.round(f) + ' Hz, notched';
-      howl = 0;
+      // notch alone can't beat a strong loop, duck the gain to break it
+      if (!ducked) {
+        gain.gain.setTargetAtTime(gain.gain.value * 0.25, ac.currentTime, 0.03);
+        ducked = true;
+      }
+      dbg.textContent = 'feedback ~' + Math.round(f) + ' Hz, notched, volume reduced';
+      howl = quiet = 0;
     }
-  } else howl = 0;
+  } else {
+    howl = 0;
+    // restore slowly after ~5 s of quiet
+    if (ducked && ++quiet > 50) {
+      gain.gain.setTargetAtTime(parseFloat(vol.value), ac.currentTime, 1);
+      ducked = false;
+      dbg.textContent = dbgTxt;
+    }
+  }
 }
 </script>
 </body>
