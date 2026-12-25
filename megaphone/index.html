@@ -59,7 +59,7 @@ async function start() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
-        deviceId: micsel.value ? { exact: micsel.value } : undefined,
+        deviceId: microw.querySelector('input:checked') ? { exact: microw.querySelector('input:checked').value } : undefined,
         echoCancellation: false, noiseSuppression: false, autoGainControl: false,
       },
       video: false,
