@@ -25,6 +25,7 @@
   input[type=range] { width: 16rem; }
   #err { color: #e66; max-width: 22rem; text-align: center; }
   #ver { margin: 0; color: #777; font-size: .8rem; }
+  #reload { font-size: .8rem; padding: 0 .4rem; }
   #level { width: 18rem; height: .5rem; background: #333; border-radius: .25rem; }
   #meter { width: 0; height: 100%; background: #4c4; border-radius: .25rem; }
 </style>
@@ -47,7 +48,7 @@
 </div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v4</p>
+<p id="ver">v5 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -108,6 +109,14 @@ btn.onclick = () => (ac ? stop() : start());
 
 if ('serviceWorker' in navigator && location.protocol == 'https:')
   navigator.serviceWorker.register('sw.js');
+
+document.getElementById('reload').onclick = async () => {
+  const regs = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(regs.map(r => r.unregister()));
+  const keys = await caches.keys();
+  await Promise.all(keys.map(k => caches.delete(k)));
+  location.reload();
+};
 
 vol.oninput = () => {
   volval.textContent = parseFloat(vol.value).toFixed(1) + '×';
