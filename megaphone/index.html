@@ -40,6 +40,9 @@
   <input id="vol" type="range" min="0" max="12" step="0.1" value="3">
   <span id="volval">3.0×</span>
 </div>
+<div class="row">
+  <label><input type="checkbox" id="aec"> echo cancel</label>
+</div>
 <h2 id="mT" hidden>input</h2>
 <div class="row" id="microw" hidden></div>
 <h2 id="sT" hidden>output</h2>
@@ -47,7 +50,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v16 <button id="reload">update</button></p>
+<p id="ver">v17 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -59,6 +62,7 @@ const microw = document.getElementById('microw');
 const mT = document.getElementById('mT');
 const sT = document.getElementById('sT');
 const dbg = document.getElementById('dbg');
+const aec = document.getElementById('aec');
 
 let ac, stream, src, gain, analyser, raf, limiter, outEl;
 
@@ -67,7 +71,7 @@ async function start() {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: microw.querySelector('input:checked') ? { exact: microw.querySelector('input:checked').value } : undefined,
-        echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+        echoCancellation: aec.checked, noiseSuppression: false, autoGainControl: false,
       },
       video: false,
     });
@@ -196,11 +200,13 @@ async function setOut(id) {
 
 let sinkChosen = false;
 
-microw.onchange = async () => {
+const restart = async () => {
   if (!ac) return;
   stop();
   await start();
 };
+microw.onchange = restart;
+aec.onchange = restart;
 
 sinkrow.onchange = () => {
   sinkChosen = true;

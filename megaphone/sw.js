@@ -1,4 +1,4 @@
-const C = 'megaphone-v16';
+const C = 'megaphone-v17';
 self.addEventListener('install', e => e.waitUntil(
   caches.open(C).then(c => c.addAll(['./', './index.html', './icon.png']))));
 self.addEventListener('activate', e => e.waitUntil(
