@@ -46,7 +46,7 @@
 <div class="row" id="sinkrow" hidden></div>
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
-<p id="ver">v13 <button id="reload">update</button></p>
+<p id="ver">v14 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -119,24 +119,26 @@ vol.oninput = () => {
   if (gain) gain.gain.setTargetAtTime(parseFloat(vol.value), ac.currentTime, 0.05);
 };
 
+let ins, outs;
+
 async function fillPickers() {
   if (!navigator.mediaDevices) return;
   const ds = await navigator.mediaDevices.enumerateDevices();
-  // "Speakerphone" is just the phone's mic, renamed for clarity
-  const names = { Speakerphone: 'phone mic' };
+  ins = ds.filter(d => d.kind == 'audioinput');
+  outs = ds.filter(d => d.kind == 'audiooutput');
   const fill = (box, list, name) => {
     const prev = box.querySelector('input:checked')?.value;
     box.innerHTML = list.map((d, i) =>
-      `<label><input type="radio" name="${name}" value="${d.deviceId}"> ${names[d.label] || d.label || (d.kind == 'audioinput' ? 'input ' : 'output ') + (i + 1)}</label>`).join('');
+      `<label><input type="radio" name="${name}" value="${d.deviceId}"> ${name} ${i + 1}</label>`).join('');
     if (prev) {
       const r = box.querySelector(`input[value="${prev}"]`);
       if (r) r.checked = true;
     }
   };
-  fill(microw, ds.filter(d => d.kind == 'audioinput'), 'mic');
-  fill(sinkrow, ds.filter(d => d.kind == 'audiooutput'), 'sink');
-  microw.hidden = microw.querySelectorAll('input').length < 2;
-  sinkrow.hidden = sinkrow.querySelectorAll('input').length < 2 || !AudioContext.prototype.setSinkId;
+  fill(microw, ins, 'input');
+  fill(sinkrow, outs, 'output');
+  microw.hidden = ins.length < 2;
+  sinkrow.hidden = outs.length < 2 || !AudioContext.prototype.setSinkId;
   mT.hidden = microw.hidden;
   sT.hidden = sinkrow.hidden;
 }
@@ -155,11 +157,10 @@ async function pickDevices() {
   const cur = sinkrow.querySelector('input:checked');
   if (sinkChosen && cur) { setOut(cur.value); return; }
   // android chrome routes to headset while mic is on; force speaker if we can
-  const sp = [...sinkrow.querySelectorAll('label')].find(l => /speaker/i.test(l.textContent));
+  const sp = (outs || []).find(d => /speaker/i.test(d.label));
   if (sp) {
-    const r = sp.querySelector('input');
-    r.checked = true;
-    setOut(r.value);
+    const r = sinkrow.querySelector(`input[value="${sp.deviceId}"]`);
+    if (r) { r.checked = true; setOut(sp.deviceId); }
   }
 }
 
