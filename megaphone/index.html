@@ -52,7 +52,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v21 <button id="reload">update</button></p>
+<p id="ver">v22 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -67,7 +67,7 @@ const dbg = document.getElementById('dbg');
 const aec = document.getElementById('aec');
 const fsx = document.getElementById('fsx');
 
-let ac, stream, src, gain, analyser, raf, limiter, outEl, tail;
+let ac, stream, src, gain, analyser, raf, limiter, outEl, tail, notch;
 
 async function start() {
   try {
@@ -107,7 +107,11 @@ async function start() {
     lfo.start();
     limiter.connect(tail);
   } else tail = limiter;
-  tail.connect(analyser).connect(ac.destination);
+  notch = ac.createBiquadFilter();
+  notch.type = 'notch';
+  notch.Q.value = 20;
+  notch.frequency.value = 20;
+  tail.connect(notch).connect(analyser).connect(ac.destination);
   btn.textContent = 'Stop';
   btn.classList.add('on');
   meterLoop();
@@ -202,7 +206,7 @@ async function setOut(id) {
   try {
     if (!outEl) {
       const dest = ac.createMediaStreamDestination();
-      tail.connect(dest);
+      notch.connect(dest);
       analyser.disconnect(ac.destination);
       outEl = new Audio();
       outEl.srcObject = dest.stream;
@@ -232,13 +236,35 @@ sinkrow.onchange = () => {
 
 function meterLoop() {
   const buf = new Uint8Array(analyser.frequencyBinCount);
+  const fbuf = new Float32Array(analyser.frequencyBinCount);
+  let n = 0;
   (function tick() {
     analyser.getByteTimeDomainData(buf);
     let peak = 0;
     for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
     meter.style.width = (peak / 128 * 100).toFixed(1) + '%';
+    if (++n % 6 == 0) detectHowl(fbuf);
     raf = requestAnimationFrame(tick);
   })();
+}
+
+let howl = 0;
+function detectHowl(fbuf) {
+  analyser.getFloatFrequencyData(fbuf);
+  let p = 0, v = -200, sum = 0;
+  for (let i = 2; i < fbuf.length; i++) {
+    if (fbuf[i] > v) { v = fbuf[i]; p = i; }
+    sum += fbuf[i];
+  }
+  // feedback = one narrow band far above the broadband average, sustained
+  if (v > -30 && v - sum / fbuf.length > 20) {
+    if (++howl > 3) {
+      const f = p * ac.sampleRate / analyser.fftSize;
+      notch.frequency.setTargetAtTime(f, ac.currentTime, 0.05);
+      dbg.textContent = 'feedback ~' + Math.round(f) + ' Hz, notched';
+      howl = 0;
+    }
+  } else howl = 0;
 }
 </script>
 </body>
