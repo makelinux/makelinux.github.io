@@ -47,7 +47,7 @@
 <div id="level"><div id="meter"></div></div>
 <p id="err"></p>
 <p id="dbg"></p>
-<p id="ver">v15 <button id="reload">update</button></p>
+<p id="ver">v16 <button id="reload">update</button></p>
 <script>
 const btn = document.getElementById('btn');
 const vol = document.getElementById('vol');
@@ -132,8 +132,10 @@ async function fillPickers() {
   outs = ds.filter(d => d.kind == 'audiooutput');
   const fill = (box, list, name) => {
     const prev = box.querySelector('input:checked')?.value;
+    // "Speakerphone" is just the phone's mic, renamed for clarity
+    const names = { Speakerphone: 'phone mic' };
     box.innerHTML = list.map((d, i) =>
-      `<label><input type="radio" name="${name}" value="${d.deviceId}"> ${name} ${i + 1}</label>`).join('');
+      `<label><input type="radio" name="${name}" value="${d.deviceId}"> ${names[d.label] || name + ' ' + (i + 1)}</label>`).join('');
     if (prev) {
       const r = box.querySelector(`input[value="${prev}"]`);
       if (r) r.checked = true;
